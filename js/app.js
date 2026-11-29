@@ -18,6 +18,7 @@
     trap: false,        // 후원 약정(함정)에 동의했는지
     cleared: {},        // 방별 탈출 여부
     wrong: {},          // 방별 오답 수
+    hints: {},          // 방별 힌트 사용 수
     muted: false,
     bgmStarted: false
   };
@@ -143,6 +144,21 @@
     if (state.hearts > 0) state.hearts -= 1;
     refreshHearts();
     sfx.bad();
+  }
+
+  /* 힌트 버튼: 누르면 힌트를 보여 주고 사용 횟수를 기록 (하트는 줄지 않음, 대신 S등급 불가) */
+  function hintButton(text, roomId) {
+    if (!text) return null;
+    const box = h("div", { class: "hint-box hidden" }, "💡 " + text);
+    const btn = h("button", { class: "hint-btn" }, "💡 힌트 보기");
+    btn.addEventListener("click", () => {
+      if (!box.classList.contains("hidden")) return;
+      box.classList.remove("hidden");
+      btn.classList.add("hidden");
+      state.hints[roomId] = (state.hints[roomId] || 0) + 1;
+      sfx.found();
+    });
+    return h("div", { class: "hint-wrap" }, btn, box);
   }
 
   /* ======================================================
@@ -376,13 +392,14 @@
   }
 
   /* --- 단계: 수상한 부분 찾기 --- */
-  function spotHunt({ area, spots, need, question, headerSpot, freeTip, mount }) {
+  function spotHunt({ area, spots, need, question, headerSpot, freeTip, mount, hint, roomId }) {
     return new Promise((resolve) => {
       const found = new Set();
       const dots = h("div", { class: "progress-dots" }, Array.from({ length: need }, () => h("i")));
       const panel = h("div", { class: "panel" },
         h("div", { class: "q" }, question),
-        dots
+        dots,
+        hintButton(hint, roomId)
       );
       mount.append(panel);
       area.classList.add("spot-mode");
@@ -415,11 +432,11 @@
 
   function stepSpot(step, room, scr, msgs) {
     return spotHunt({ area: msgs, spots: step.spots, need: step.need, question: step.question,
-      headerSpot: step.headerSpot, freeTip: step.freeTip, mount: scr });
+      headerSpot: step.headerSpot, freeTip: step.freeTip, mount: scr, hint: step.hint, roomId: room.id });
   }
 
   /* --- 단계: 선택지 --- */
-  function choicePanel({ question, options, roomId, mount, waitFor }) {
+  function choicePanel({ question, options, roomId, mount, waitFor, hint }) {
     return new Promise((resolve) => {
       const panel = h("div", { class: "panel" }, h("div", { class: "q" }, question));
       const btnBox = h("div");
@@ -443,6 +460,8 @@
         btnBox.append(b);
       });
 
+      const hb = hintButton(hint, roomId);
+      if (hb) btnBox.append(hb);
       if (waitFor) {
         const hint = h("div", { class: "hint" }, "🎧 먼저 음성 메시지를 들어 보세요");
         btnBox.classList.add("hidden");
@@ -458,7 +477,7 @@
   function stepChoice(step, room, scr, msgs) {
     scrollBottom(msgs);
     return choicePanel({ question: step.question, options: step.options, roomId: room.id, mount: scr,
-      waitFor: step.requireVoice ? "voice-done" : null });
+      waitFor: step.requireVoice ? "voice-done" : null, hint: step.hint });
   }
 
   /* --- 단계: 링크 → 설문 → 가짜 로그인 (방 2) --- */
@@ -525,8 +544,8 @@
         : h("div", { class: "field" }, f)),
       h("div", { class: "fake-btn" }, "로그인하고 결과 보기")
     );
-    await spotHunt({ area: browser, spots: lg.spots, need: lg.need, question: lg.question, mount: browser });
-    await choicePanel({ question: lg.choice.question, options: lg.choice.options, roomId: room.id, mount: browser });
+    await spotHunt({ area: browser, spots: lg.spots, need: lg.need, question: lg.question, mount: browser, hint: lg.hint, roomId: room.id });
+    await choicePanel({ question: lg.choice.question, options: lg.choice.options, roomId: room.id, mount: browser, hint: lg.choice.hint });
     browser.remove();
   }
 
@@ -547,15 +566,18 @@
    * ====================================================== */
   function computeGrade() {
     const w = Object.values(state.wrong).reduce((a, b) => a + b, 0);
-    return w === 0 ? "S" : w === 1 ? "A" : w <= 3 ? "B" : "C";
+    const hintUsed = Object.values(state.hints).reduce((a, b) => a + b, 0) > 0;
+    if (w === 0) return hintUsed ? "A" : "S";   // 힌트를 쓰면 최고 등급은 A
+    return w === 1 ? "A" : w <= 3 ? "B" : "C";
   }
 
   function statsCard() {
     return h("div", { class: "card" }, h("h4", null, "📋 채팅방별 결과"),
       D.rooms.map((r, i) => {
         const w = state.wrong[r.id] || 0;
-        return h("div", { class: "row" }, h("span", null, `방 ${i + 1} · ${D.people[r.who].name}`),
-          h("span", null, w === 0 ? "✅ 한 번에 성공" : `⚠️ ${w}번 실수`));
+        const hn = state.hints[r.id] || 0;
+        const tag = (w === 0 ? "✅ 한 번에 성공" : `⚠️ ${w}번 실수`) + (hn ? ` · 💡${hn}` : "");
+        return h("div", { class: "row" }, h("span", null, `방 ${i + 1} · ${D.people[r.who].name}`), h("span", null, tag));
       }));
   }
   function rulesCard() {

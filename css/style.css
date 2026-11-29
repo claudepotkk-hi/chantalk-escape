@@ -206,3 +206,8 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
 .twist { color: #ffb4b9; font-weight: 800; font-size: 18px; margin: 10px 0 14px; }
 .result .btn-primary { margin-top: 6px; }
 .hidden { display: none !important; }
+
+/* 힌트 */
+.hint-wrap { margin-top: 8px; }
+.hint-btn { font-size: 13px; color: var(--mint-dark); font-weight: 700; padding: 6px 2px; }
+.hint-box { background: #fff8e1; border: 1px solid #ffe08a; color: #6b5300; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.55; animation: fadeIn .25s; }
