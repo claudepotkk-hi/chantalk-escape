@@ -269,7 +269,7 @@
     let bubble;
     if (m.kind === "sms") {
       bubble = h("div", { class: "bubble sms", style: "white-space:pre-line" },
-        h("div", { class: "sms-head" }, "문자 메시지"),
+        h("div", { class: "sms-head" }, m.head || "문자 메시지"),
         m.segments.map((s) => s.spot
           ? h("span", { class: "spot", "data-spot": s.spot }, s.t)
           : h("span", { class: "spot-free" }, s.t))
