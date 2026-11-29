@@ -193,7 +193,7 @@
         h("h1", null, D.app.title),
         h("p", null, "오늘 찬톡에 메시지 4개가 왔습니다.", h("br"), "이 중 믿어도 되는 메시지는 하나도 없습니다."),
         h("button", { class: "btn-primary", onclick: () => { tone([0.001], 0.01); renderTerms(); } }, "찬톡 열기"),
-        h("div", { class: "meta" }, D.app.target))
+        )
     ));
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     items.forEach((it, i) => setTimeout(() => {
