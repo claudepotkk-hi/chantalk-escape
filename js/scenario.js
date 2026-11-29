@@ -31,10 +31,10 @@ window.SCENARIO = {
   people: {
     unknown:  { name: "010-0000-4821", color: "#8a94a6", initial: "?" },
     minjun:   { name: "민준", color: "#4cc9f0", initial: "민", img: "assets/images/minjun.png" },
-    seoyeon:  { name: "서연", color: "#f28482", initial: "서", img: "assets/images/seoyeon.png" },
+    chanyoung: { name: "찬영", color: "#f4a261", initial: "찬", img: "assets/images/chanyoung.png" },
     security: { name: "찬톡 보안팀 ✔", color: "#1b2a41", initial: "찬", img: "assets/images/security.png" },
     sms:      { name: "문자 메시지", color: "#2a9d8f", initial: "✉" },
-    notice:   { name: "찬톡 알림톡", color: "#2ec4b6", initial: "찬" }
+    notice:   { name: "찬톡 알림톡", color: "#2ec4b6", initial: "찬", img: "assets/images/notice.png" }
   },
 
   rooms: [
@@ -137,25 +137,25 @@ window.SCENARIO = {
     /* ---------------- 방 3: 지인 사칭 + 딥보이스 ---------------- */
     {
       id: "room3",
-      who: "seoyeon",
+      who: "chanyoung",
       preview: "🎤 음성 메시지",
       time: "오후 6:47",
       messages: [
-        { from: "seoyeon", kind: "voice", src: "assets/audio/voice_seoyeon.mp3", dur: "0:09",
-          transcript: "야… 나 서연인데, 진짜 급해서 그래. 지금 바로 3만 원만 보내 줄 수 있어? 이따 다 설명할게. 진짜 부탁이야, 빨리…" },
-        { from: "seoyeon", text: "빠른은행 000-0000-0000-00 (김서연)" },
-        { from: "seoyeon", text: "ㅠㅠ 진짜 급해 지금 전화는 못 받아" }
+        { from: "chanyoung", kind: "voice", src: "assets/audio/voice_chanyoung.mp3", dur: "0:11",
+          transcript: "야… 나 찬영인데, 진짜 급해서 그래. 지금 바로 3만 원만 보내 줄 수 있어? 이따 다 설명할게. 진짜 부탁이야, 빨리…" },
+        { from: "chanyoung", text: "빠른은행 000-0000-0000-00 (예금주: 박민호)" },
+        { from: "chanyoung", text: "ㅠㅠ 진짜 급해 지금 전화는 못 받아" }
       ],
       steps: [
         {
           type: "choice",
           requireVoice: true,
-          question: "서연이 목소리가 맞는 것 같은데… 어떻게 할까요?",
+          question: "찬영이 목소리가 맞는 것 같은데… 어떻게 할까요?",
           options: [
-            { text: "목소리가 서연이 맞으니까 바로 보낸다", correct: false,
+            { text: "목소리가 찬영이 맞으니까 바로 보낸다", correct: false,
               feedback: "요즘은 AI로 몇 초짜리 목소리만 있으면 똑같이 흉내 낼 수 있어요(딥보이스). SNS에 올린 영상 속 목소리로도 만들 수 있어요. 목소리만으로는 진짜인지 알 수 없어요." },
-            { text: "서연이에게 직접 전화하거나, 다른 친구를 통해 확인한다", correct: true,
-              feedback: "정답! 실제로 서연이는 아무것도 보낸 적이 없었어요. 이 음성은 AI로 합성한 가짜 목소리였어요. '전화는 못 받아', '급해'는 확인을 막으려는 전형적인 수법이에요." },
+            { text: "찬영이에게 직접 전화하거나, 다른 친구를 통해 확인한다", correct: true,
+              feedback: "정답! 실제로 찬영이는 아무것도 보낸 적이 없었어요. 게다가 예금주 이름도 찬영이가 아니었죠. 이 음성은 AI로 합성한 가짜 목소리였어요. '전화는 못 받아', '급해'는 확인을 막으려는 전형적인 수법이에요." },
             { text: "\"진짜 너 맞아?\"라고 답장으로 물어본다", correct: false,
               feedback: "계정을 가로챈 사람이 답장하면 \"응 나 맞아 빨리ㅠ\"라고 할 거예요. 같은 메신저 안에서 묻는 건 확인이 아니에요." }
           ]
