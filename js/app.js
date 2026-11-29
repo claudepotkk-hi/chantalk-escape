@@ -501,7 +501,7 @@
           h("h2", null, sv.title),
           h("div", { class: "qnum" }, `Q${qi + 1} / ${sv.questions.length}`),
           h("div", { class: "qtext" }, q.q),
-          q.opts.map((o) => h("button", { class: "opt", onclick: () => { sfx.found(); next(); } }, o))
+          ...q.opts.map((o) => h("button", { class: "opt", onclick: () => { sfx.found(); next(); } }, o))
         );
       });
     }
@@ -520,7 +520,7 @@
     page.append(
       h("div", { class: "t-logo" }, "찬톡"),
       h("div", { class: "lead" }, lg.lead),
-      lg.fields.map((f, i) => i === lg.fields.length - 1
+      ...lg.fields.map((f, i) => i === lg.fields.length - 1
         ? h("div", { class: "field spot", "data-spot": "pay" }, f)
         : h("div", { class: "field" }, f)),
       h("div", { class: "fake-btn" }, "로그인하고 결과 보기")
