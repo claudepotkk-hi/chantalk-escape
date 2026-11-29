@@ -44,8 +44,18 @@
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const show = (node) => { app.innerHTML = ""; app.append(node); };
-  const heartsText = () => "❤️".repeat(state.hearts) + "🤍".repeat(state.maxHearts - state.hearts);
+  // 보안 게이지: 하트 대신 방패 아이콘 (채워진 방패 = 남은 기회)
+  const SHIELD = (on) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5l7.5 2.8v5.9c0 4.6-3.1 8.7-7.5 10.3-4.4-1.6-7.5-5.7-7.5-10.3V5.3z" fill="${on ? "#12B5A0" : "none"}" stroke="${on ? "#12B5A0" : "#C5CCD6"}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const heartsHTML = () => Array.from({ length: state.maxHearts }, (_, i) => SHIELD(i < state.hearts)).join("");
+  const ICON = {
+    check:  `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    x:      `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+    unlock: `<svg viewBox="0 0 24 24" width="28" height="28"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 016.8-1.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  };
+  function iconEl(name) { const s = document.createElement("span"); s.innerHTML = ICON[name]; return s.firstChild; }
   const scrollBottom = (el) => { el.scrollTop = el.scrollHeight; };
+  // 하단 시트가 올라온 뒤 마지막 메시지가 가려지지 않게 다시 맨 아래로
+  const settleScroll = (mount) => { const m = mount.querySelector(".messages"); if (m) requestAnimationFrame(() => scrollBottom(m)); };
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -107,13 +117,13 @@
     return h("div", { class: "topbar" },
       opts.back ? h("button", { class: "back", "aria-label": "뒤로", onclick: opts.back }, "‹") : null,
       h("div", { class: "title" }, title),
-      opts.hearts ? h("div", { class: "hearts", id: "hearts" }, heartsText()) : null,
+      opts.hearts ? (() => { const d = h("div", { class: "hearts", id: "hearts", "aria-label": `남은 기회 ${state.hearts}개` }); d.innerHTML = heartsHTML(); return d; })() : null,
       h("button", { class: "icon-btn mute-btn", "aria-label": "소리", onclick: toggleMute }, state.muted ? "🔇" : "🔊")
     );
   }
   function refreshHearts() {
     const el = document.getElementById("hearts");
-    if (el) el.textContent = heartsText();
+    if (el) { el.innerHTML = heartsHTML(); el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); }
   }
 
   let toastTimer = null;
@@ -126,16 +136,18 @@
   }
 
   function modal({ icon, title, text, button, tone: mood }) {
+    const name = mood === "bad" ? "x" : icon === "🔓" ? "unlock" : "check";
     return new Promise((resolve) => {
       const bg = h("div", { class: "modal-bg" },
-        h("div", { class: "modal " + (mood || "") },
-          h("div", { class: "big" }, icon),
+        h("div", { class: "modal " + (mood || ""), role: "dialog", "aria-modal": "true" },
+          h("div", { class: "m-icon" }, iconEl(name)),
           h("h3", null, title),
           text ? h("p", null, text) : null,
           h("button", { class: "btn-primary", onclick: () => { bg.remove(); resolve(); } }, button || "확인")
         )
       );
       overlayRoot.append(bg);
+      bg.querySelector(".btn-primary").focus({ preventScroll: true });
     });
   }
 
@@ -149,8 +161,8 @@
   /* 힌트 버튼: 누르면 힌트를 보여 주고 사용 횟수를 기록 (하트는 줄지 않음, 대신 S등급 불가) */
   function hintButton(text, roomId) {
     if (!text) return null;
-    const box = h("div", { class: "hint-box hidden" }, "💡 " + text);
-    const btn = h("button", { class: "hint-btn" }, "💡 힌트 보기");
+    const box = h("div", { class: "hint-box hidden" }, text);
+    const btn = h("button", { class: "hint-btn" }, "힌트 보기");
     btn.addEventListener("click", () => {
       if (!box.classList.contains("hidden")) return;
       box.classList.remove("hidden");
@@ -165,13 +177,34 @@
    * 1. 시작 화면
    * ====================================================== */
   function renderStart() {
-    show(h("div", { class: "screen start" },
-      h("div", { class: "logo" }, "찬톡"),
-      h("h1", null, D.app.title, h("br"), D.app.subtitle),
-      h("p", null, D.app.intro),
-      h("button", { class: "btn-primary", onclick: () => { tone([0.001], 0.01); renderTerms(); } }, "찬톡 시작하기"),
-      h("div", { class: "meta" }, D.app.target)
+    const notis = h("div", { class: "notis", "aria-live": "polite" });
+    const items = [
+      { who: "unknown", text: "[Web발신] 축하합니다! 올리브영 기프티콘 3만원권에 당첨되셨습니다", t: "방금" },
+      { who: "minjun", text: "ㅋㅋㅋㅋㅋ 니 이거 봄?", t: "1분 전" },
+      { who: "chanyoung", text: "음성 메시지를 보냈습니다.", t: "3분 전" },
+      { who: "security", text: "[찬톡 보안팀] 비정상 로그인이 감지되었습니다", t: "5분 전" }
+    ];
+    show(h("div", { class: "screen lock" },
+      h("div", { class: "lock-top" },
+        h("div", { class: "lock-time" }, "3:12"),
+        h("div", { class: "lock-date" }, "11월 29일 일요일")),
+      notis,
+      h("div", { class: "lock-bottom" },
+        h("h1", null, D.app.title),
+        h("p", null, "오늘 찬톡에 메시지 4개가 왔습니다.", h("br"), "이 중 믿어도 되는 메시지는 하나도 없습니다."),
+        h("button", { class: "btn-primary", onclick: () => { tone([0.001], 0.01); renderTerms(); } }, "찬톡 열기"),
+        h("div", { class: "meta" }, D.app.target))
     ));
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    items.forEach((it, i) => setTimeout(() => {
+      if (!notis.isConnected) return;
+      const p = D.people[it.who];
+      notis.prepend(h("div", { class: "noti" },
+        h("div", { class: "n-app" }, "찬"),
+        h("div", { class: "n-body" },
+          h("div", { class: "n-head" }, h("b", null, p.name.replace(" ✔", "")), h("span", null, it.t)),
+          h("div", { class: "n-text" }, it.text))));
+    }, reduce ? 0 : 500 + i * 650));
   }
 
   /* ======================================================
@@ -245,17 +278,17 @@
       const cleared = state.cleared[room.id];
       rooms.append(h("button", {
         class: "room-row" + (unlocked ? "" : " locked"),
-        onclick: () => unlocked ? renderRoom(i) : toast("🔒 이전 채팅방을 먼저 탈출해야 열려요.")
+        onclick: () => unlocked ? renderRoom(i) : toast("이전 채팅방을 먼저 탈출해야 열려요.")
       },
         avatar(room.who),
         h("div", { class: "info" },
-          h("div", { class: "name" }, unlocked ? p.name : "🔒 잠긴 채팅방"),
+          h("div", { class: "name" }, unlocked ? p.name : "잠긴 채팅방"),
           h("div", { class: "preview" }, unlocked ? room.preview : "이전 방을 탈출하면 열려요")
         ),
         h("div", { class: "side" },
           unlocked ? room.time : "",
           h("br"),
-          cleared ? h("span", { class: "clear-tag" }, "✔ 탈출") : (unlocked ? h("span", { class: "badge" }, String(room.messages.length)) : null)
+          cleared ? h("span", { class: "clear-tag" }, "탈출") : (unlocked ? h("span", { class: "badge" }, String(room.messages.length)) : null)
         )
       ));
     });
@@ -264,7 +297,7 @@
     show(h("div", { class: "screen list" },
       topbar("채팅", { hearts: true }),
       h("div", { class: "mission" },
-        `💡 미션: 수상한 메시지를 피해 채팅방 ${D.rooms.length}개를 모두 탈출하세요! 잘못 대응하면 ❤️가 줄어요. (${doneCount}/${D.rooms.length})`),
+        `채팅방 ${D.rooms.length}개 중 ${doneCount}개 탈출. 잘못 대응하면 방패가 하나씩 깨져요.`),
       rooms
     ));
   }
@@ -365,7 +398,7 @@
 
     if (state.cleared[room.id]) {
       room.messages.forEach((m) => msgs.append(renderMsg(m)));
-      msgs.append(h("div", { class: "msg system" }, h("div", { class: "bubble" }, "🔓 이미 탈출한 채팅방이에요")));
+      msgs.append(h("div", { class: "msg system" }, h("div", { class: "bubble" }, "이미 탈출한 채팅방이에요")));
       return;
     }
 
@@ -402,6 +435,7 @@
         hintButton(hint, roomId)
       );
       mount.append(panel);
+      settleScroll(mount);
       area.classList.add("spot-mode");
 
       const tips = { ...spots };
@@ -415,7 +449,7 @@
           found.add(id);
           area.querySelectorAll(`[data-spot="${id}"]`).forEach((x) => x.classList.add("found"));
           sfx.found();
-          toast("🚨 " + tips[id], 4200);
+          toast(tips[id], 4200);
           [...dots.children].forEach((d, i) => d.classList.toggle("on", i < found.size));
           if (found.size >= need) {
             area.removeEventListener("click", onClick);
@@ -446,7 +480,7 @@
           if (b.disabled) return;
           if (opt.correct) {
             sfx.good();
-            await modal({ icon: "✅", title: "안전하게 대응했어요!", text: opt.feedback, button: "다음", tone: "good" });
+            await modal({ icon: "✅", title: "안전하게 대응했어요", text: opt.feedback, button: "다음", tone: "good" });
             panel.remove();
             resolve();
           } else {
@@ -454,7 +488,7 @@
             b.disabled = true;
             b.style.opacity = ".45";
             b.style.textDecoration = "line-through";
-            await modal({ icon: "💔", title: "위험해요! ❤️ -1", text: opt.feedback, button: "다시 생각해 보기", tone: "bad" });
+            await modal({ icon: "💔", title: "위험해요. 방패 하나가 깨졌어요", text: opt.feedback, button: "다시 생각해 보기", tone: "bad" });
           }
         });
         btnBox.append(b);
@@ -463,7 +497,7 @@
       const hb = hintButton(hint, roomId);
       if (hb) btnBox.append(hb);
       if (waitFor) {
-        const hint = h("div", { class: "hint" }, "🎧 먼저 음성 메시지를 들어 보세요");
+        const hint = h("div", { class: "hint" }, "먼저 음성 메시지를 들어 보세요");
         btnBox.classList.add("hidden");
         panel.append(hint, btnBox);
         document.addEventListener(waitFor, () => { hint.remove(); btnBox.classList.remove("hidden"); }, { once: true });
@@ -471,6 +505,7 @@
         panel.append(btnBox);
       }
       mount.append(panel);
+      settleScroll(mount);
     });
   }
 
@@ -552,11 +587,11 @@
   /* --- 방 탈출 --- */
   async function clearRoom(room, msgs) {
     state.cleared[room.id] = true;
-    msgs.append(h("div", { class: "msg system" }, h("div", { class: "bubble" }, "🔓 채팅방 탈출 성공!")));
+    msgs.append(h("div", { class: "msg system" }, h("div", { class: "bubble" }, "채팅방을 탈출했어요")));
     scrollBottom(msgs);
     sfx.good();
     const allDone = D.rooms.every((r) => state.cleared[r.id]);
-    await modal({ icon: "🔓", title: "방 탈출 성공!", text: room.clearText, button: allDone ? "결과 보기" : "채팅 목록으로", tone: "good" });
+    await modal({ icon: "🔓", title: "채팅방 탈출", text: room.clearText, button: allDone ? "결과 보기" : "채팅 목록으로", tone: "good" });
     allDone ? renderResult() : renderList();
   }
 
@@ -572,22 +607,22 @@
   }
 
   function statsCard() {
-    return h("div", { class: "card" }, h("h4", null, "📋 채팅방별 결과"),
+    return h("section", { class: "rsec" }, h("h4", null, "채팅방별 결과"),
       D.rooms.map((r, i) => {
         const w = state.wrong[r.id] || 0;
         const hn = state.hints[r.id] || 0;
-        const tag = (w === 0 ? "✅ 한 번에 성공" : `⚠️ ${w}번 실수`) + (hn ? ` · 💡${hn}` : "");
+        const tag = (w === 0 ? "한 번에 성공" : `${w}번 실수`) + (hn ? `, 힌트 ${hn}` : "");
         return h("div", { class: "row" }, h("span", null, `방 ${i + 1} · ${D.people[r.who].name}`), h("span", null, tag));
       }));
   }
   function rulesCard() {
-    return h("div", { class: "card" }, h("h4", null, "🛡️ 오늘의 보안 수칙"), h("ul", null, D.rules.map((r) => h("li", null, r))));
+    return h("section", { class: "rsec" }, h("h4", null, "오늘의 보안 수칙"), h("ul", null, D.rules.map((r) => h("li", null, r))));
   }
   function termsCard() {
-    return h("div", { class: "card" }, h("h4", null, "📜 내가 동의한 약관"),
-      D.terms.map((t) => h("div", { class: "row" },
+    return h("section", { class: "rsec" }, h("h4", null, "내가 동의한 약관"),
+      D.terms.map((t) => h("div", { class: "row" + (t.trap && state.terms[t.id] ? " danger" : "") },
         h("span", null, t.label),
-        h("span", null, state.terms[t.id] ? (t.trap ? "🚨 동의함" : "✅ 동의함") : "⬜ 안 함"))),
+        h("span", null, state.terms[t.id] ? "동의함" : "안 함"))),
       h("p", { style: "font-size:12px;opacity:.8;margin-top:10px;line-height:1.6" },
         "‘" + D.terms.find((t) => t.trap).label.replace("(선택) ", "") + "’을 펼치면 중간에 이런 조항이 숨어 있었어요:\n“" + (D.terms.find((t) => t.trap).reveal || D.terms.find((t) => t.trap).detail) + "”"));
   }
@@ -605,19 +640,19 @@
 
     let title, desc;
     if (state.hearts === 0) {
-      title = "💔 배드 엔딩: 하트를 모두 잃었어요";
+      title = "방패를 모두 잃었어요";
       desc = "그래도 끝까지 탈출했어요! 아래 수칙을 다시 확인하고 한 번 더 도전해 보세요.";
     } else if (grade === "S") {
-      title = "🏆 진엔딩: 완벽한 보안 마스터!";
+      title = "완벽하게 탈출했어요";
       desc = "약관도, 링크도, 가짜 목소리도 모두 피했어요. 친구들에게 오늘 배운 걸 알려 주세요.";
     } else {
-      title = "🙂 탈출 성공! 하지만 조금 아슬아슬했어요";
+      title = "탈출 성공, 하지만 아슬아슬했어요";
       desc = "실수한 방의 해설을 다시 떠올려 보세요.";
     }
     sfx.good();
     inner.append(
       h("div", { class: "grade " + (state.hearts === 0 ? "C" : grade) }, state.hearts === 0 ? "C" : grade),
-      h("div", { style: "opacity:.7;font-size:13px;margin-bottom:12px" }, "보안 등급"),
+      h("div", { class: "grade-label" }, "보안 등급"),
       h("h2", null, title),
       h("div", { class: "desc" }, desc),
       statsCard(), rulesCard(), againBtn()
@@ -627,9 +662,9 @@
   async function twistEnding(inner, grade) {
     // 1) 진엔딩인 척
     const gradeEl = h("div", { class: "grade S" }, "S");
-    const titleEl = h("h2", null, "🎉 축하합니다! 모든 채팅방을 탈출했습니다");
+    const titleEl = h("h2", null, "모든 채팅방을 탈출했어요");
     const descEl = h("div", { class: "desc" }, "링크도, 가짜 로그인도, 가짜 목소리도 다 피했어요. 정말 대단해요!");
-    inner.append(gradeEl, h("div", { style: "opacity:.7;font-size:13px;margin-bottom:12px" }, "보안 등급"), titleEl, descEl);
+    inner.append(gradeEl, h("div", { class: "grade-label" }, "보안 등급"), titleEl, descEl);
     sfx.good();
     await sleep(2600);
 
@@ -638,7 +673,7 @@
       h("div", { class: "p-icon" }, "찬"),
       h("div", null,
         h("div", { class: "p-app" }, "찬톡 · 지금"),
-        h("div", { class: "p-text" }, "후원 약정에 따라 10만 원이 개발자 찬영에게 기부되었습니다. 매월 자동으로 기부됩니다. 감사합니다 🙏")));
+        h("div", { class: "p-text" }, "후원 약정에 따라 10만 원이 개발자 찬영에게 기부되었습니다. 매월 자동으로 기부됩니다.")));
     overlayRoot.append(push);
     sfx.push();
     await sleep(3200);
@@ -647,7 +682,7 @@
     sfx.alarm();
     gradeEl.className = "grade F shake";
     gradeEl.textContent = "F";
-    titleEl.textContent = "💸 반전 엔딩: 매달 10만 원 기부 확정";
+    titleEl.textContent = "매달 10만 원 기부가 확정됐어요";
     descEl.textContent = "";
     descEl.append(h("div", { class: "twist" }, "사실 첫 번째 함정은 게임 시작 전에 있었습니다."),
       "앱을 시작할 때 ‘네, 모두 동의합니다’를 누르셨죠? 그 안에 후원 약정이 숨어 있었어요.");
@@ -656,17 +691,17 @@
 
     // 4) 해설
     inner.append(
-      h("div", { class: "card" }, h("h4", null, "🧐 무엇을 놓쳤을까?"),
+      h("section", { class: "rsec" }, h("h4", null, "무엇을 놓쳤을까"),
         h("ul", null,
           h("li", null, "• ‘전체 동의’ 한 번에 선택 항목까지 모두 동의돼요."),
           h("li", null, "• 선택 항목(제3자 제공·마케팅 등)은 거부해도 서비스를 쓸 수 있어요."),
           h("li", null, "• 실제로도 약관 속 개인정보 제3자 제공·유료 서비스 동의로 피해를 보는 경우가 있어요."),
           h("li", null, "• 동의하기 전에 선택 항목은 꼭 ‘보기’를 눌러 펼쳐 보세요."))),
       termsCard(),
-      h("div", { class: "card" }, h("h4", null, "참고: 함정을 빼면 원래 등급은?"),
+      h("section", { class: "rsec" }, h("h4", null, "함정을 빼면"),
         h("div", { class: "row" }, h("span", null, "채팅방 대응 등급"), h("span", null, grade))),
       statsCard(), rulesCard(),
-      h("p", { style: "font-size:12px;opacity:.6;margin:4px 0 14px" }, "※ 게임 속 연출일 뿐, 실제로 결제되거나 기부되는 돈은 없어요 😉"),
+      h("p", { style: "font-size:12px;opacity:.6;margin:4px 0 14px" }, "게임 속 연출일 뿐, 실제로 결제되거나 기부되는 돈은 없어요."),
       againBtn()
     );
   }
