@@ -567,7 +567,7 @@
         h("span", null, t.label),
         h("span", null, state.terms[t.id] ? (t.trap ? "🚨 동의함" : "✅ 동의함") : "⬜ 안 함"))),
       h("p", { style: "font-size:12px;opacity:.8;margin-top:10px;line-height:1.6" },
-        "‘찬톡 후원 프로그램’을 펼치면 이런 내용이 있었어요:\n“" + D.terms.find((t) => t.trap).detail + "”"));
+        "‘" + D.terms.find((t) => t.trap).label.replace("(선택) ", "") + "’을 펼치면 중간에 이런 조항이 숨어 있었어요:\n“" + (D.terms.find((t) => t.trap).reveal || D.terms.find((t) => t.trap).detail) + "”"));
   }
   function againBtn() {
     return h("button", { class: "btn-primary", onclick: () => location.reload() }, "처음부터 다시 하기");
