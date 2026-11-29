@@ -117,7 +117,7 @@
     return h("div", { class: "topbar" },
       opts.back ? h("button", { class: "back", "aria-label": "뒤로", onclick: opts.back }, "‹") : null,
       h("div", { class: "title" }, title),
-      opts.hearts ? (() => { const d = h("div", { class: "hearts", id: "hearts", "aria-label": `남은 기회 ${state.hearts}개` }); d.innerHTML = heartsHTML(); return d; })() : null,
+      opts.hearts ? (() => { const d = h("div", { class: "hearts" + (state.hearts === 0 ? " crisis" : ""), id: "hearts", "aria-label": `남은 기회 ${state.hearts}개` }); d.innerHTML = heartsHTML(); return d; })() : null,
       h("button", { class: "icon-btn mute-btn", "aria-label": "소리", onclick: toggleMute }, state.muted ? "🔇" : "🔊")
     );
   }
@@ -136,7 +136,7 @@
   }
 
   function modal({ icon, title, text, button, tone: mood }) {
-    const name = mood === "bad" ? "x" : icon === "🔓" ? "unlock" : "check";
+    const name = (mood || "").includes("bad") ? "x" : icon === "🔓" ? "unlock" : "check";
     return new Promise((resolve) => {
       const bg = h("div", { class: "modal-bg" },
         h("div", { class: "modal " + (mood || ""), role: "dialog", "aria-modal": "true" },
@@ -153,9 +153,22 @@
 
   function loseHeart(roomId) {
     state.wrong[roomId] = (state.wrong[roomId] || 0) + 1;
-    if (state.hearts > 0) state.hearts -= 1;
+    if (state.hearts > 0) {
+      state.hearts -= 1;
+      if (state.hearts === 0) state.pendingCrisis = true; // 마지막 방패가 깨진 순간
+    }
     refreshHearts();
     sfx.bad();
+  }
+
+  /* 보안 위기: 방패를 모두 잃은 순간 한 번만 경고. 수업용이라 게임은 끝내지 않고 끝까지 진행 */
+  async function showCrisis() {
+    if (!state.pendingCrisis) return;
+    state.pendingCrisis = false;
+    sfx.alarm();
+    const el = document.getElementById("hearts");
+    if (el) el.classList.add("crisis");
+    await modal({ tone: "bad crisis", title: "보안 위기", text: "방패를 모두 잃었어요. 실제였다면 이미 피해를 입었을 수도 있어요.\n그래도 남은 채팅방을 끝까지 탈출해 보세요. 결과에 그대로 반영돼요.", button: "계속 탈출하기" });
   }
 
   /* 힌트 버튼: 누르면 힌트를 보여 주고 사용 횟수를 기록 (하트는 줄지 않음, 대신 S등급 불가) */
@@ -488,7 +501,8 @@
             b.disabled = true;
             b.style.opacity = ".45";
             b.style.textDecoration = "line-through";
-            await modal({ icon: "💔", title: "위험해요. 방패 하나가 깨졌어요", text: opt.feedback, button: "다시 생각해 보기", tone: "bad" });
+            await modal({ icon: "💔", title: state.hearts === 0 && state.pendingCrisis ? "위험해요. 마지막 방패가 깨졌어요" : "위험해요. 방패 하나가 깨졌어요", text: opt.feedback, button: "다시 생각해 보기", tone: "bad" });
+            await showCrisis();
           }
         });
         btnBox.append(b);
