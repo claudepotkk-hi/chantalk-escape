@@ -151,7 +151,7 @@
   function renderStart() {
     show(h("div", { class: "screen start" },
       h("div", { class: "logo" }, "찬톡"),
-      h("h1", null, D.app.title, h("br"), "— " + D.app.subtitle + " —"),
+      h("h1", null, D.app.title, h("br"), D.app.subtitle),
       h("p", null, D.app.intro),
       h("button", { class: "btn-primary", onclick: () => { tone([0.001], 0.01); renderTerms(); } }, "찬톡 시작하기"),
       h("div", { class: "meta" }, D.app.target)
