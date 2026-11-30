@@ -674,10 +674,13 @@
   }
 
   async function twistEnding(inner, grade) {
-    // 1) 진엔딩인 척
-    const gradeEl = h("div", { class: "grade S" }, "S");
+    // 1) 일반 결과인 척: 실수·힌트·방패에 따라 계산된 원래 등급을 먼저 보여 준다
+    const shown = state.hearts === 0 ? "C" : grade;
+    const gradeEl = h("div", { class: "grade " + shown }, shown);
     const titleEl = h("h2", null, "모든 채팅방을 탈출했어요");
-    const descEl = h("div", { class: "desc" }, "링크도, 가짜 로그인도, 가짜 목소리도 다 피했어요. 정말 대단해요!");
+    const descEl = h("div", { class: "desc" }, shown === "S"
+      ? "링크도, 가짜 로그인도, 가짜 목소리도 다 피했어요. 정말 대단해요!"
+      : "아슬아슬했지만 모든 채팅방을 빠져나왔어요.");
     inner.append(gradeEl, h("div", { class: "grade-label" }, "보안 등급"), titleEl, descEl);
     sfx.good();
     await sleep(2600);
@@ -713,7 +716,7 @@
           h("li", null, "• 동의하기 전에 선택 항목은 꼭 ‘보기’를 눌러 펼쳐 보세요."))),
       termsCard(),
       h("section", { class: "rsec" }, h("h4", null, "함정을 빼면"),
-        h("div", { class: "row" }, h("span", null, "채팅방 대응 등급"), h("span", null, grade))),
+        h("div", { class: "row" }, h("span", null, "채팅방 대응 등급"), h("span", null, shown))),
       statsCard(), rulesCard(),
       h("p", { style: "font-size:12px;opacity:.6;margin:4px 0 14px" }, "게임 속 연출일 뿐, 실제로 결제되거나 기부되는 돈은 없어요."),
       againBtn()
